@@ -14,7 +14,7 @@ const {
 
 const config = require('./config');
 
-// Token desde variable de entorno (Secrets del hosting)
+// Token leído desde la variable de entorno TOKEN (configurada en tu hosting)
 const TOKEN = process.env.TOKEN;
 
 if (!TOKEN) {
@@ -31,6 +31,15 @@ const client = new Client({
 
 // Almacenamiento en memoria para sorteos activos
 const sorteosActivos = new Map();
+
+// Evita que errores no controlados cierren el proceso de golpe
+process.on('unhandledRejection', err => {
+  console.error('⚠️ Promesa rechazada sin manejar:', err);
+});
+
+process.on('uncaughtException', err => {
+  console.error('⚠️ Excepción no capturada:', err);
+});
 
 // Función auxiliar para reemplazar variables en textos
 function formatearTexto(texto, member) {
@@ -60,7 +69,7 @@ const comandos = [
       opt.setName('mensaje').setDescription('Contenido del anuncio (usa \\n para saltos de línea)').setRequired(true)
     )
     .addStringOption(opt =>
-      opt.setName('color').setDescription('Color HEX opcional (ej: #8B5CF6)').setRequired(false)
+      opt.setName('color').setDescription('Color HEX opcional (ej: #7C3AED)').setRequired(false)
     )
     .addStringOption(opt =>
       opt.setName('imagen').setDescription('URL de imagen grande opcional').setRequired(false)
@@ -88,7 +97,7 @@ const comandos = [
     .setDescription('Inicia un sorteo personalizado con botón de participación')
     .setDefaultMemberPermissions(PermissionFlagsBits.ManageEvents)
     .addStringOption(opt =>
-      opt.setName('premio').setDescription('¿Qué se va a sortear? (ej: Rango VIP 30 días)').setRequired(true)
+      opt.setName('premio').setDescription('¿Qué se va a sortear? (ej: Rango Nebula 30 días)').setRequired(true)
     )
     .addIntegerOption(opt =>
       opt.setName('minutos').setDescription('Duración del sorteo en minutos').setMinValue(1).setMaxValue(10080).setRequired(true)
@@ -140,7 +149,6 @@ async function enviarBienvenida(member) {
   const canal = member.guild.channels.cache.get(config.bienvenida.canalId);
   if (!canal) return;
 
-  // Rol automático si está configurado
   if (config.bienvenida.rolAutomaticoId) {
     const rol = member.guild.roles.cache.get(config.bienvenida.rolAutomaticoId);
     if (rol) await member.roles.add(rol).catch(() => {});
@@ -244,7 +252,7 @@ client.on('interactionCreate', async interaction => {
       const minutos = interaction.options.getInteger('minutos');
       const ganadoresCount = interaction.options.getInteger('ganadores');
       const canalDestino = interaction.options.getChannel('canal') || interaction.channel;
-      const descripcionExtra = interaction.options.getString('descripcion') || '¡Presiona el botón de abajo para participar!';
+      const descripcionExtra = interaction.options.getString('descripcion') || '¡Toca el botón de abajo para participar!';
 
       const finTimestamp = Math.floor((Date.now() + minutos * 60 * 1000) / 1000);
 
@@ -271,7 +279,6 @@ client.on('interactionCreate', async interaction => {
 
       const mensajeSorteo = await canalDestino.send({ embeds: [embed], components: [row] });
 
-      // Guardar participantes en un Set
       const participantes = new Set();
       sorteosActivos.set(mensajeSorteo.id, {
         premio,
@@ -284,7 +291,6 @@ client.on('interactionCreate', async interaction => {
 
       await interaction.reply({ content: `✅ Sorteo iniciado en ${canalDestino}.`, ephemeral: true });
 
-      // Temporizador para finalizar el sorteo
       setTimeout(async () => {
         const datos = sorteosActivos.get(mensajeSorteo.id);
         if (!datos) return;
@@ -308,7 +314,6 @@ client.on('interactionCreate', async interaction => {
           return;
         }
 
-        // Elegir ganadores aleatorios sin repetir
         const mezclados = lista.sort(() => Math.random() - 0.5);
         const ganadores = mezclados.slice(0, Math.min(datos.ganadoresCount, lista.length));
         const mencionesGanadores = ganadores.map(id => `<@${id}>`).join(', ');
@@ -322,7 +327,7 @@ client.on('interactionCreate', async interaction => {
           );
 
         await mensajeSorteo.edit({ embeds: [embedFinal], components: [botonDesactivado] }).catch(() => {});
-        await canalDestino.send(`🎊 ¡Felicidades ${mencionesGanadores}! Ganaron **${datos.premio}** en el sorteo de **VyperSMP**.`);
+        await canalDestino.send(`🎊 ¡Felicidades ${mencionesGanadores}! Ganaron **${datos.premio}** en el sorteo de **${config.bot.nombre}**.`);
       }, minutos * 60 * 1000);
     }
 
@@ -448,7 +453,6 @@ client.on('interactionCreate', async interaction => {
         await interaction.reply({ content: '🎉 ¡Ya estás participando en el sorteo!', ephemeral: true });
       }
 
-      // Actualizar contador en el embed y botón
       const embedActualizado = EmbedBuilder.from(interaction.message.embeds[0]).setDescription(
         `${datos.descripcionExtra}\n\n` +
         `🏆 **Ganadores:** ${datos.ganadoresCount}\n` +
@@ -471,4 +475,4 @@ client.on('interactionCreate', async interaction => {
 });
 
 client.login(TOKEN);
-  
+                                                 
