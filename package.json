@@ -1,6 +1,7 @@
 {
-  "name": "vypersmp-bot",
+  "name": "nebulasmp-bot",
   "version": "1.0.0",
+  "description": "Bot oficial de Discord para NebulaSMP con tickets, bienvenidas, despedidas, sorteos y anuncios embed.",
   "main": "index.js",
   "scripts": {
     "start": "node index.js"
